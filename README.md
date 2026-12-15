@@ -10,6 +10,7 @@ Everyone joins a room with a 4-letter code (or by scanning the QR code), picks a
 | 🤞 **Two Truths & a Lie** | 3–12 | Everyone writes two truths and a lie about a topic (or a wildcard). For each set, everyone guesses who wrote it *and* which line is the lie. |
 | 👑 **Most Likely To** | 3–16 | "Who's most likely to…" and everyone votes for a player. The winners get the title. |
 | 📸 **Camera Roll Roulette** | 3–12 | A prompt appears ("a photo of a drink"), and everyone submits a picture from their camera roll. Each photo is shown one at a time and everyone guesses whose it is. Each round ends with a vote for the photo of the round. |
+| 🥊 **Punchline Duel** | 3–12 | Everyone answers two prompts, and each prompt goes to exactly two players. Then each matchup is shown with no names attached, and everyone else votes for the funnier answer: +100 a vote, +250 for a Shutout (every vote), and nothing for a Jinx (both wrote the same thing). The last round counts double. |
 
 Every game has three prompt packs the host can mix: **🎲 Classic**, **🎄 Christmas** and **🌶️ Spicy 18+**.
 Spicy is off by default, and turning it on asks the host to confirm that everyone playing is 18 or older.

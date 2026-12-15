@@ -3,6 +3,7 @@ import { WhoSaid } from './whosaid.js';
 import { TwoTruths } from './twotruths.js';
 import { MostLikely } from './mostlikely.js';
 import { CameraRoll } from './cameraroll.js';
+import { PunchlineDuel } from './duel.js';
 import { SCHEMAS } from '../prompts.js';
 
 export const GAMES = {
@@ -11,6 +12,7 @@ export const GAMES = {
   twotruths: TwoTruths,
   mostlikely: MostLikely,
   cameraroll: CameraRoll,
+  duel: PunchlineDuel,
 };
 
 export function catalog() {

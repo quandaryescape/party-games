@@ -50,6 +50,7 @@ export const SCHEMAS = {
   },
   mostlikely: { kind: 'text', fields: [{ key: 'q', label: 'Who’s most likely to…', max: 120, long: true }] },
   cameraroll: { kind: 'text', fields: [{ key: 'q', label: 'Find a photo of…', max: 120, long: true }] },
+  duel: { kind: 'text', fields: [{ key: 'q', label: 'Prompt', max: 150, long: true }] },
 };
 
 export function registerSchema(gameId, schema) {

@@ -6,8 +6,9 @@ import * as whosaid from '../games/whosaid.js';
 import * as twotruths from '../games/twotruths.js';
 import * as mostlikely from '../games/mostlikely.js';
 import * as cameraroll from '../games/cameraroll.js';
+import * as duel from '../games/duel.js';
 
-const MODULES = { fibfinder, whosaid, twotruths, mostlikely, cameraroll };
+const MODULES = { fibfinder, whosaid, twotruths, mostlikely, cameraroll, duel };
 
 function roundLabel(game, mod) {
   if (mod.roundLabel) return mod.roundLabel(game);

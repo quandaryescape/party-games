@@ -320,6 +320,95 @@ async function testCameraRoll({ host, all }) {
   console.log('  camera roll ✓', ranking.map((r) => r.score).join('/'));
 }
 
+async function testDuel({ host, all }) {
+  await startGame(host, 'duel', { rounds: 2 });
+  for (let round = 1; round <= 2; round++) {
+    await phaseAll(all, 'write');
+    // Everyone gets two prompts, and every prompt goes to exactly two players.
+    const authors = {};
+    const qToId = {};
+    for (const b of all) {
+      const mine = g(b).myDuels;
+      assert.equal(mine.length, 2, 'two prompts each');
+      for (const d of mine) {
+        (authors[d.id] ||= []).push(b);
+        qToId[d.q] = d.id;
+      }
+    }
+    const ids = Object.keys(authors);
+    assert.equal(ids.length, all.length, 'one prompt per player');
+    for (const id of ids) assert.equal(authors[id].length, 2, 'each prompt goes to two players');
+    const notMine = ids.find((id) => !authors[id].includes(all[0]));
+    assert.equal((await act(all[0], 'answer', { duelId: notMine, text: 'x' })).ok, false, "can't answer someone else's prompt");
+    // Round 2 adds a Jinx (same answer twice) and a forfeit (one answer missing).
+    const jinx = round === 2 ? ids[0] : null;
+    const forfeit = round === 2 ? ids.find((id) => !authors[id].some((b) => authors[jinx].includes(b))) : null;
+    const lazy = forfeit ? authors[forfeit][1] : null;
+    for (const [id, bs] of Object.entries(authors)) {
+      for (const b of bs) {
+        if (id === forfeit && b === lazy) continue;
+        await ok(act(b, 'answer', { duelId: id, text: id === jinx ? (b === authors[id][0] ? 'Exactly the same thing' : 'exactly the SAME thing!') : `${b.name} on ${id}` }), 'answer');
+      }
+    }
+    if (lazy) {
+      assert.equal(g(host).phase, 'write', 'waiting on the missing answer');
+      await ok(call(host, 'host:advance'), 'stop waiting');
+    }
+    let shutouts = 0;
+    for (let n = 1; n <= all.length; n++) {
+      await until(host, (st) => ['vote', 'result'].includes(st.game.phase) && st.game.duelNumber === n, `duel ${n}`);
+      const st = g(host);
+      const id = qToId[st.duel.q];
+      const [a, b] = authors[id];
+      const voters = all.filter((x) => x !== a && x !== b);
+      const m = st.multiplier;
+      assert.equal(m, round === 2 ? 2 : 1, 'last round counts double');
+      const before = { ...st.scores };
+      const gained = (x) => g(host).scores[x.state.me] - before[x.state.me];
+      if (id === jinx) {
+        assert.equal(st.phase, 'result');
+        assert.equal(st.result.outcome, 'jinx');
+        assert.ok(st.result.sides.every((x) => x.points === 0), 'nobody scores on a jinx');
+      } else if (id === forfeit) {
+        assert.equal(st.phase, 'result');
+        assert.equal(st.result.outcome, 'forfeit');
+        const winner = st.result.sides[st.result.winner];
+        assert.notEqual(winner.author, lazy.state.me, 'the player who answered wins');
+        assert.equal(winner.points, 100 * m * voters.length, 'forfeit = a clean sweep without the bonus');
+      } else {
+        await until(a, (x) => x.game.phase === 'vote' && x.game.duel.q === st.duel.q, 'author sees the duel');
+        assert.ok(g(a).duel.inDuel, 'author knows it is their duel');
+        assert.equal((await act(a, 'vote', { side: 0 })).ok, false, "authors can't vote in their own duel");
+        const aSide = g(a).duel.answers.findIndex((x) => x.mine);
+        assert.ok(aSide === 0 || aSide === 1, 'author sees which answer is theirs');
+        const shutout = shutouts === 0;
+        if (shutout) shutouts++;
+        await ok(act(voters[0], 'vote', { side: aSide }), 'vote');
+        await ok(act(voters[1], 'vote', { side: shutout ? aSide : 1 - aSide }), 'vote');
+        await until(host, (x) => x.game.phase === 'result' && x.game.duel.q === st.duel.q, 'result');
+        const res = g(host).result;
+        if (shutout) {
+          assert.equal(res.outcome, 'win');
+          assert.ok(res.shutout, 'all votes to one side = shutout');
+          assert.equal(gained(a), (200 + 250) * m);
+          assert.equal(gained(b), 0);
+        } else {
+          assert.equal(res.outcome, 'tie');
+          assert.equal(gained(a), 100 * m);
+          assert.equal(gained(b), 100 * m);
+        }
+      }
+      await ok(call(host, 'host:advance'), 'next duel');
+    }
+    if (round === 1) {
+      await phaseAll(all, 'standings');
+      await ok(call(host, 'host:advance'), 'next round');
+    }
+  }
+  const ranking = await finishGame(host, all);
+  console.log('  punchline duel ✓', ranking.map((r) => r.score).join('/'));
+}
+
 async function testHostToolsAndReconnect({ host, all, code }) {
   await startGame(host, 'mostlikely', { rounds: 5 });
   await phase(host, 'vote');
@@ -449,6 +538,7 @@ async function main() {
   await testTwoTruths(ctx);
   await testMostLikely(ctx);
   await testCameraRoll(ctx);
+  await testDuel(ctx);
   await testHostToolsAndReconnect(ctx);
   await testDisplay(ctx);
   await testPromptEditor(ctx);
