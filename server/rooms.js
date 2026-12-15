@@ -36,10 +36,10 @@ export function createRoom(io) {
   return room;
 }
 
-/** After prompts change, games of that type rebuild their deck on the next draw. */
-export function resetDecks(gameId) {
+/** After a prompt list changes, running games rebuild that deck on their next draw. */
+export function resetDecks(set) {
   for (const room of rooms.values()) {
-    if (room.game?.meta.id === gameId) room.game.deck = [];
+    if (room.game?.decks) delete room.game.decks[set];
   }
 }
 
@@ -268,7 +268,7 @@ export class Room {
       if (!next.classic && !next.christmas && !next.spicy) throw new Error('Keep at least one prompt pack on.');
       this.settings.packs = next;
       // New packs => rebuild any in-progress deck lazily.
-      if (this.game) this.game.deck = [];
+      if (this.game) this.game.decks = {};
     }
     if (patch.timer && ['off', 'relaxed', 'normal', 'quick'].includes(patch.timer)) {
       this.settings.timer = patch.timer;

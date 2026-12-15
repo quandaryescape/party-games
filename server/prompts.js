@@ -33,6 +33,13 @@ export const SCHEMAS = {
       { key: 'decoys', label: 'House lies (comma-separated, optional)', max: 40, list: true, optional: true },
     ],
   },
+  fibfinder_about: {
+    kind: 'about',
+    fields: [
+      { key: 'q', label: 'Question (use {name} for the player and _____ for their answer)', max: 160, long: true },
+      { key: 'decoys', label: 'Fake-answer ideas (comma-separated, optional)', max: 40, list: true, optional: true },
+    ],
+  },
   whosaid: { kind: 'text', fields: [{ key: 'q', label: 'Question', max: 150, long: true }] },
   twotruths: {
     kind: 'topic',
@@ -88,6 +95,14 @@ function cleanItem(schema, item, where) {
     if (value.length > f.max) throw new Error(`${where}: "${value.slice(0, 30)}…" is too long (max ${f.max} characters).`);
     if (!value && !f.optional) throw new Error(`${where}: "${f.label.replace(/\s*\(.*\)$/, '')}" can't be empty.`);
     if (value || !f.optional) out[f.key] = value;
+  }
+
+  if (schema.kind === 'about') {
+    const blanks = out.q.match(/_{3,}/g) || [];
+    if (blanks.length !== 1) throw new Error(`${where}: the question needs exactly one _____ blank for the answer.`);
+    out.q = out.q.replace(/_{3,}/, '_____').replace(/\{\s*name\s*\}/gi, '{name}');
+    if (!out.q.includes('{name}')) throw new Error(`${where}: put {name} where the player's name goes.`);
+    if (!out.decoys) out.decoys = [];
   }
 
   if (schema.kind === 'fact') {

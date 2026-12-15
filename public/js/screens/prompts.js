@@ -26,6 +26,11 @@ function Summary({ kind, item }) {
     return html`<span>${before}<mark class="ans">${item.a}</mark>${after}</span>
       ${item.decoys?.length ? html`<span class="tiny muted block">House lies: ${item.decoys.join(', ')}</span>` : null}`;
   }
+  if (kind === 'about') {
+    const parts = item.q.split(/(\{name\}|_{3,})/);
+    return html`<span>${parts.map((p) => (p === '{name}' ? html`<mark class="who">Sam</mark>` : /^_{3,}$/.test(p) ? html`<span class="muted">_____</span>` : p))}</span>
+      ${item.decoys?.length ? html`<span class="tiny muted block">Fake ideas: ${item.decoys.join(', ')}</span>` : null}`;
+  }
   if (kind === 'topic') {
     return html`<span><b>${item.t}</b>${item.h ? html` <span class="muted">· ${item.h}</span>` : null}</span>`;
   }
@@ -43,14 +48,14 @@ function ItemForm({ kind, fields, value, isNew, onDone, onCancel }) {
     setError('');
   };
 
-  const insertBlank = () => {
+  const insertAt = (token) => {
     const el = firstRef.current;
     const text = draft.q || '';
     const at = el?.selectionStart ?? text.length;
-    const pad = (s, side) => (side === 'l' ? (s && !/\s$/.test(s) ? ' ' : '') : (s && !/^[\s.,!?;:]/.test(s) ? ' ' : ''));
+    const pad = (s, side) => (side === 'l' ? (s && !/\s$/.test(s) ? ' ' : '') : (s && !/^[\s.,!?;:']/.test(s) ? ' ' : ''));
     const before = text.slice(0, at);
     const after = text.slice(at);
-    set('q', `${before}${pad(before, 'l')}${BLANK}${pad(after, 'r')}${after}`);
+    set('q', `${before}${pad(before, 'l')}${token}${pad(after, 'r')}${after}`);
     el?.focus();
   };
 
@@ -67,9 +72,10 @@ function ItemForm({ kind, fields, value, isNew, onDone, onCancel }) {
         if (v || !f.optional) out[f.key] = v;
       }
     }
-    if (kind === 'fact') {
+    if (kind === 'fact' || kind === 'about') {
       const blanks = (out.q.match(/_{3,}/g) || []).length;
-      if (blanks !== 1) return setError('The fact needs exactly one _____ blank where the answer goes.');
+      if (blanks !== 1) return setError(`The ${kind === 'fact' ? 'fact' : 'question'} needs exactly one _____ blank where the answer goes.`);
+      if (kind === 'about' && !/\{\s*name\s*\}/i.test(out.q)) return setError("Put {name} where the player's name goes.");
       if (!out.decoys) out.decoys = [];
     }
     onDone(out);
@@ -85,7 +91,10 @@ function ItemForm({ kind, fields, value, isNew, onDone, onCancel }) {
         : html`<input ref=${i === 0 ? firstRef : null} class="input" maxlength=${f.list ? 400 : f.max} value=${draft[f.key]}
             onInput=${(e) => set(f.key, e.currentTarget.value)} />`}
     </label>
-    ${i === 0 && kind === 'fact' ? html`<button type="button" class="btn small ghost self-start" onClick=${insertBlank}>＿ Insert blank</button>` : null}`)}
+    ${i === 0 && (kind === 'fact' || kind === 'about') ? html`<div class="row wrap tight">
+        ${kind === 'about' ? html`<button type="button" class="btn small ghost" onClick=${() => insertAt('{name}')}>🙂 Insert {name}</button>` : null}
+        <button type="button" class="btn small ghost" onClick=${() => insertAt(BLANK)}>＿ Insert blank</button>
+      </div>` : null}`)}
     ${error ? html`<div class="tiny form-error" role="alert">${error}</div>` : null}
     <div class="row">
       <button type="button" class="btn small ghost grow" onClick=${onCancel}>Cancel</button>
@@ -94,8 +103,9 @@ function ItemForm({ kind, fields, value, isNew, onDone, onCancel }) {
   </form>`;
 }
 
-export function PromptEditor({ meta, onClose }) {
-  const { kind, fields } = meta.prompt;
+export function PromptEditor({ meta, promptSet, onClose }) {
+  const { set, kind, fields } = promptSet;
+  const title = `${meta.emoji} ${promptSet.label || `${meta.name} prompts`}`;
   const [data, setData] = useState(null); // { packs, edited, locked }
   const [tab, setTab] = useState('classic');
   const [query, setQuery] = useState('');
@@ -109,8 +119,8 @@ export function PromptEditor({ meta, onClose }) {
   const apply = (res) => setData({ packs: loadPacks(kind, res.packs), edited: !!res.edited, locked: !!res.locked });
 
   useEffect(() => {
-    hostDo('prompts:get', { game: meta.id }).then((res) => (res.ok ? apply(res) : onClose()));
-  }, [meta.id]);
+    hostDo('prompts:get', { game: set }).then((res) => (res.ok ? apply(res) : onClose()));
+  }, [set]);
 
   const close = () => (dirty ? setConfirm('close') : onClose());
 
@@ -122,7 +132,7 @@ export function PromptEditor({ meta, onClose }) {
   const save = async () => {
     setBusy(true);
     const packs = Object.fromEntries(PACKS.map((p) => [p, data.packs[p].map((it) => fromObj(kind, it))]));
-    const res = await hostDo('prompts:save', { game: meta.id, packs, pin });
+    const res = await hostDo('prompts:save', { game: set, packs, pin });
     setBusy(false);
     if (!res.ok) return;
     apply(res);
@@ -134,13 +144,13 @@ export function PromptEditor({ meta, onClose }) {
   const reset = async () => {
     setConfirm(null);
     setBusy(true);
-    const res = await hostDo('prompts:reset', { game: meta.id, pin });
+    const res = await hostDo('prompts:reset', { game: set, pin });
     setBusy(false);
     if (!res.ok) return;
     apply(res);
     setDirty(false);
     setEditing(null);
-    toast(`${meta.name} is back to its built-in prompts.`, 'info');
+    toast(`${promptSet.label || meta.name} is back to the built-in prompts.`, 'info');
   };
 
   const exportJSON = () => {
@@ -148,7 +158,7 @@ export function PromptEditor({ meta, onClose }) {
     const blob = new Blob([`${JSON.stringify(out, null, 2)}\n`], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${meta.id}-prompts.json`;
+    a.download = `${set}-prompts.json`;
     document.body.append(a);
     a.click();
     a.remove();
@@ -174,7 +184,7 @@ export function PromptEditor({ meta, onClose }) {
   };
 
   if (!data) {
-    return html`<${Modal} title=${`${meta.emoji} ${meta.name} prompts`} onClose=${onClose} className="editor">
+    return html`<${Modal} title=${title} onClose=${onClose} className="editor">
       <div class="center"><${Spinner} /></div>
     </${Modal}>`;
   }
@@ -186,7 +196,7 @@ export function PromptEditor({ meta, onClose }) {
 
   // (Confirm dialogs sit beside the editor, not inside it: the editor's animation
   // transform would otherwise trap their fixed positioning.)
-  return html`<${Modal} title=${`${meta.emoji} ${meta.name} prompts`} onClose=${close} className="editor">
+  return html`<${Modal} title=${title} onClose=${close} className="editor">
     <div class="tabs" role="tablist">
       ${PACKS.map((p) => html`<button type="button" role="tab" key=${p} aria-selected=${tab === p}
           class=${cx('chip', tab === p && 'on', `pack-${p}`)} onClick=${() => { setTab(p); setEditing(null); }}>
@@ -241,7 +251,7 @@ export function PromptEditor({ meta, onClose }) {
       </div>
     </${Modal}>` : null}
     ${confirm === 'reset' ? html`<${Modal} title="Reset to the built-in prompts?" onClose=${() => setConfirm(null)}>
-      <p>This throws away every saved edit to ${meta.name}'s prompts, for everyone. Export first if you want a copy.</p>
+      <p>This throws away every saved edit to ${promptSet.label || `${meta.name}'s prompts`}, for everyone. Export first if you want a copy.</p>
       ${data.locked && !pin ? html`<p class="tiny muted">Enter the edit PIN first.</p>` : null}
       <div class="row">
         <button class="btn ghost grow" onClick=${() => setConfirm(null)}>Cancel</button>

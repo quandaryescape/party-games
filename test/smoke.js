@@ -97,7 +97,7 @@ async function finishGame(host, all) {
 // ---------------------------------------------------------------------------
 
 async function testFibFinder({ host, all }) {
-  await startGame(host, 'fibfinder', { rounds: 3 });
+  await startGame(host, 'fibfinder', { mode: 'facts', rounds: 3 });
   for (let round = 1; round <= 3; round++) {
     await phaseAll(all, 'write');
     assert.equal(g(host).round, round);
@@ -124,10 +124,68 @@ async function testFibFinder({ host, all }) {
   console.log('  fib finder ✓', ranking.map((r) => r.score).join('/'));
 }
 
+async function testFibAbout({ host, all }) {
+  await startGame(host, 'fibfinder', { mode: 'about', perPlayer: 1 });
+  const byId = Object.fromEntries(all.map((b) => [b.state.me, b]));
+  const subjects = new Set();
+  const total = all.length;
+  for (let round = 1; round <= total; round++) {
+    await phaseAll(all, 'write');
+    const st = g(host);
+    assert.equal(st.totalRounds, total, 'one turn in the spotlight each');
+    const subject = st.subject;
+    assert.ok(subject && !subjects.has(subject), 'a new player is in the spotlight each round');
+    subjects.add(subject);
+    const me = byId[subject];
+    assert.ok(st.prompt.q.includes(me.name) && st.prompt.q.includes('_____'), 'question names the spotlight player');
+    const others = all.filter((b) => b !== me);
+    assert.equal((await act(me, 'lie', { text: 'nope' })).ok, false, 'spotlight player writes the truth, not a fake');
+    assert.equal((await act(others[0], 'truth', { text: 'nope' })).ok, false, 'only the spotlight player writes the truth');
+    const [psychic, honest, fooled] = others;
+    const truth = `Secret ${me.name} thing`;
+    await ok(act(honest, 'lie', { text: `${honest.name} fake ${round}` }), 'lie');
+    await ok(act(fooled, 'lie', { text: `${fooled.name} fake ${round}` }), 'lie');
+    await ok(act(psychic, 'lie', { text: truth.toUpperCase() + '!' }), 'psychic lie');
+    if (round === total) {
+      // The spotlight player never answers: the round is skipped without points.
+      assert.equal(g(host).phase, 'write', 'still waiting on the truth');
+      const before = JSON.stringify(g(host).scores);
+      await ok(call(host, 'host:advance'), 'skip');
+      await phaseAll(all, 'skipped');
+      assert.equal(JSON.stringify(g(host).scores), before, 'no points for a skipped round');
+      await ok(call(host, 'host:advance'), 'advance');
+      break;
+    }
+    await ok(act(me, 'truth', { text: truth }), 'truth');
+    await phaseAll(all, 'pick');
+    const options = g(honest).options;
+    assert.equal(options.filter((o) => o.text === truth).length, 1, 'truth listed once');
+    assert.equal(options.length, 5, 'truth + 2 fakes + house fakes for a small group');
+    assert.ok(g(psychic).psychic, 'psychic flagged');
+    assert.equal((await act(psychic, 'pick', { optionId: options[0].id })).ok, false, 'psychic does not pick');
+    assert.equal((await act(me, 'pick', { optionId: options[0].id })).ok, false, 'spotlight player does not pick');
+    assert.ok(g(me).options.some((o) => o.myTruth), 'spotlight player sees their answer marked');
+    const scoresBefore = { ...g(host).scores };
+    await ok(act(honest, 'pick', { optionId: options.find((o) => o.text === truth).id }), 'pick truth');
+    await ok(act(fooled, 'pick', { optionId: g(fooled).options.find((o) => o.text === `${honest.name} fake ${round}`).id }), 'pick fake');
+    await phaseAll(all, 'reveal');
+    const m = g(host).multiplier;
+    const gained = (b) => g(host).scores[b.state.me] - (scoresBefore[b.state.me] || 0);
+    assert.equal(gained(psychic), 1000 * m, 'psychic scores the truth');
+    assert.equal(gained(honest), 1500 * m, 'truth + fooled one');
+    assert.equal(gained(fooled), 0);
+    assert.equal(gained(me), 0, 'the spotlight player just tells the truth');
+    assert.deepEqual(g(host).results.psychics, [psychic.state.me]);
+    await ok(call(host, 'host:advance'), 'advance');
+  }
+  const ranking = await finishGame(host, all);
+  console.log('  fib finder (about us) ✓', ranking.map((r) => r.score).join('/'));
+}
+
 async function testFibTruthRejected({ host, all }) {
   // Look the live prompt up in the built-in prompts file to find its real answer.
   const packs = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/content/fibfinder.json'), 'utf8'));
-  await startGame(host, 'fibfinder', { rounds: 3 });
+  await startGame(host, 'fibfinder', { mode: 'facts', rounds: 3 });
   await phase(host, 'write');
   const q = g(host).prompt.q;
   const item = [...packs.classic, ...packs.christmas, ...packs.spicy].find((p) => p.q === q);
@@ -296,7 +354,7 @@ async function testHostToolsAndReconnect({ host, all, code }) {
 async function testPlayerCap() {
   const names = Array.from({ length: 11 }, (_, i) => `P${i + 1}`);
   const { host, all } = await setup(names);
-  await startGame(host, 'fibfinder', { rounds: 3 });
+  await startGame(host, 'fibfinder', { mode: 'facts', rounds: 3 });
   await phase(host, 'write');
   assert.equal(g(host).players.length, 10, 'fib finder caps at 10');
   const extra = all[10];
@@ -320,7 +378,9 @@ async function testPromptEditor({ host, all }) {
   const savedFile = path.join(DATA_DIR, 'prompts', 'mostlikely.json');
   await until(host, () => host.catalog, 'catalog');
   assert.equal(host.catalog.editLocked, true, 'catalog says editing is PIN-locked');
-  assert.equal(host.catalog.games.find((x) => x.id === 'fibfinder').prompt.fields.length, 4, 'fact fields in catalog');
+  const fibSets = host.catalog.games.find((x) => x.id === 'fibfinder').prompts;
+  assert.deepEqual(fibSets.map((p) => p.set), ['fibfinder_about', 'fibfinder'], 'fib finder has two prompt lists');
+  assert.equal(fibSets[1].fields.length, 4, 'fact fields in catalog');
 
   const notHost = await call(all[1], 'host:prompts:get', { game: 'mostlikely' });
   assert.equal(notHost.ok, false, 'only the host can open the editor');
@@ -383,6 +443,7 @@ async function main() {
   assert.ok(health.ok);
   const ctx = await setup(['Ann', 'Bob', 'Cat', 'Dan']);
   await testFibFinder(ctx);
+  await testFibAbout(ctx);
   await testFibTruthRejected(ctx);
   await testWhoSaid(ctx);
   await testTwoTruths(ctx);

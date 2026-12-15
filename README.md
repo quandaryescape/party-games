@@ -5,7 +5,7 @@ Everyone joins a room with a 4-letter code (or by scanning the QR code), picks a
 
 | Game | Players | How it works |
 | --- | --- | --- |
-| 🤥 **Fib Finder** | 2–10 | A strange-but-true fact has a blank. Everyone writes a believable lie for the blank, then tries to pick the real answer from all the lies. You score for finding the truth and for every player your lie fools. |
+| 🤥 **Fib Finder** | 2–10 | Players take turns in the spotlight. The spotlight player secretly answers a question about themselves truthfully ("Sam's childhood nickname was ___"), while everyone else answers the same question with a fake meant to sound like Sam. Everyone except Sam then tries to pick the real answer. You score for every player your fake fools and for finding the truth. A **Weird facts** mode swaps the personal questions for strange-but-true trivia. |
 | 🗣️ **Who Said That?** | 3–12 | Players take turns asking a personal or hypothetical question. Everyone else answers anonymously, and the asker has to match each answer to its writer. |
 | 🤞 **Two Truths & a Lie** | 3–12 | Everyone writes two truths and a lie about a topic (or a wildcard). For each set, everyone guesses who wrote it *and* which line is the lie. |
 | 👑 **Most Likely To** | 3–16 | "Who's most likely to…" and everyone votes for a player. The winners get the title. |
@@ -106,7 +106,8 @@ server/
   rooms.js            rooms, players, host handling, photo store
   prompts.js          loads, validates and saves prompts; edit PIN
   games/              one file per game (server-side rules and scoring)
-  content/*.json      built-in prompts for each game (classic / christmas / spicy)
+  content/*.json      built-in prompts for each game (classic / christmas / spicy);
+                      Fib Finder has two: fibfinder_about.json and fibfinder.json (Weird facts)
 public/
   index.html, css/    the single-page app shell and styles
   js/app.js           routing between home, lobby, game and TV screens

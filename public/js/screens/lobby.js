@@ -37,7 +37,7 @@ export function Settings({ ctx }) {
   const { state, isHost, meta } = ctx;
   const [askSpicy, setAskSpicy] = useState(false);
   const [adult, setAdult] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(null); // prompt list being edited
   const settings = state.settings;
   const gs = settings.games[meta.id] || {};
 
@@ -70,7 +70,7 @@ export function Settings({ ctx }) {
           disabled=${!isHost} onClick=${() => hostDo('settings', { timer: t.value })}>${t.label}</button>`)}
       </div>
     </div>
-    ${meta.settings.map((def) => def.type === 'toggle'
+    ${meta.settings.filter((def) => !def.when || Object.entries(def.when).every(([k, v]) => gs[k] === v)).map((def) => def.type === 'toggle'
       ? html`<label class=${cx('toggle', !isHost && 'readonly')} key=${def.key}>
           <input type="checkbox" checked=${!!gs[def.key]} disabled=${!isHost}
             onChange=${(e) => hostDo('settings', { game: { [def.key]: e.currentTarget.checked } })} />
@@ -84,12 +84,15 @@ export function Settings({ ctx }) {
               disabled=${!isHost} onClick=${() => hostDo('settings', { game: { [def.key]: o.value } })}>${o.label}</button>`)}
           </div>
         </div>`)}
-    ${isHost && meta.prompt ? html`<div class="setting">
+    ${isHost && meta.prompts?.length ? html`<div class="setting">
       <span class="label">Prompts</span>
-      <button type="button" class="btn small self-start" onClick=${() => setEditing(true)}>✏️ Edit ${meta.name} prompts</button>
+      <div class="row wrap tight">
+        ${meta.prompts.map((ps) => html`<button type="button" key=${ps.set} class="btn small" onClick=${() => setEditing(ps)}>
+          ✏️ Edit ${ps.label || `${meta.name} prompts`}</button>`)}
+      </div>
       <span class="tiny muted">Add, rewrite or delete prompts. Saved changes apply to every room.</span>
     </div>` : null}
-    ${editing ? html`<${PromptEditor} meta=${meta} onClose=${() => setEditing(false)} />` : null}
+    ${editing ? html`<${PromptEditor} meta=${meta} promptSet=${editing} onClose=${() => setEditing(null)} />` : null}
     ${askSpicy ? html`<${Modal} title="🌶️ Turn on Spicy 18+?" onClose=${() => setAskSpicy(false)}>
       <div class="stack">
         <p>Spicy prompts are about sex, dating, drinking and bad decisions. They're meant for adults only.</p>

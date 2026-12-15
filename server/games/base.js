@@ -23,7 +23,7 @@ export class BaseGame {
     this.endsAt = null;
     this.timer = null;
     this.expireFn = null;
-    this.deck = [];
+    this.decks = {}; // prompt list id -> shuffled prompts still to draw
     this.syncPlayers();
   }
 
@@ -79,18 +79,21 @@ export class BaseGame {
 
   // ---- content -----------------------------------------------------------
 
-  draw() {
-    const used = this.room.usedFor(this.meta.id);
-    if (!this.deck.length) {
-      const packs = getPacks(this.meta.id);
+  /** Next prompt from `set` (defaults to the game's own prompt list), without repeats. */
+  draw(set = this.meta.id) {
+    const used = this.room.usedFor(set);
+    let deck = this.decks[set];
+    if (!deck?.length) {
+      const packs = getPacks(set);
       const enabled = this.room.settings.packs;
       // If the chosen packs were edited down to nothing, fall back to the other
       // family-friendly packs, then to the built-in prompts.
-      this.deck = buildDeck(packs, enabled, used);
-      if (!this.deck.length) this.deck = buildDeck(packs, { classic: true, christmas: true, spicy: !!enabled.spicy }, used);
-      if (!this.deck.length) this.deck = buildDeck(getDefaultPacks(this.meta.id), { classic: true }, used);
+      deck = buildDeck(packs, enabled, used);
+      if (!deck.length) deck = buildDeck(packs, { classic: true, christmas: true, spicy: !!enabled.spicy }, used);
+      if (!deck.length) deck = buildDeck(getDefaultPacks(set), { classic: true }, used);
+      this.decks[set] = deck;
     }
-    const item = this.deck.shift();
+    const item = deck.shift();
     used.add(item.key);
     return item;
   }

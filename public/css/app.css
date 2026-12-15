@@ -527,7 +527,7 @@ h1, h2, h3, .title, .h2, .h3, .kicker, .btn, .chip, .code, .pill { font-family: 
 .self-start { align-self: flex-start; }
 .block { display: block; }
 .modal.editor { max-width: 680px; height: 92dvh; max-height: 92dvh; overflow: hidden; gap: 10px; }
-.editor .tabs { display: flex; gap: 6px; overflow-x: auto; flex: none; padding-bottom: 2px; }
+.editor .tabs { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
 .editor .tabs .chip { flex: none; padding: 6px 10px; font-size: 0.86rem; }
 .editor .tabs .count { opacity: 0.7; font-size: 0.8em; margin-left: 2px; }
 .ed-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 6px; overscroll-behavior: contain; }
@@ -548,3 +548,7 @@ mark.ans { background: rgba(140, 123, 255, 0.3); color: #fff; border-radius: 6px
 
 /* Very long words (e.g. in a prompt) wrap instead of widening the page. */
 body { overflow-wrap: break-word; }
+
+/* Fib Finder "About us": who the round is about */
+.subject-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+mark.who { background: rgba(255, 211, 77, 0.25); color: #fff; border-radius: 6px; padding: 0 4px; }

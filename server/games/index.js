@@ -15,8 +15,12 @@ export const GAMES = {
 
 export function catalog() {
   return Object.values(GAMES).map((G) => {
-    const schema = SCHEMAS[G.meta.id];
-    return { ...G.meta, prompt: schema ? { kind: schema.kind, fields: schema.fields } : null };
+    // A game can have more than one prompt list (Fib Finder: About us + Weird facts).
+    const sets = G.meta.promptSets || [{ set: G.meta.id, label: null }];
+    const prompts = sets
+      .filter((s) => SCHEMAS[s.set])
+      .map((s) => ({ ...s, kind: SCHEMAS[s.set].kind, fields: SCHEMAS[s.set].fields }));
+    return { ...G.meta, prompts };
   });
 }
 
