@@ -1,0 +1,12 @@
+node_modules
+npm-debug.log*
+.git
+.gitignore
+.claude
+.env
+.env.*
+test
+README.md
+Dockerfile
+.dockerignore
+data
