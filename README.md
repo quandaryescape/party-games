@@ -47,22 +47,48 @@ npm test         # end-to-end test: boots the server and plays every game with b
 
 ## Deploying on Coolify
 
-The repo includes a `Dockerfile`, so Coolify can build it directly.
+The app runs at **https://partygames.strykerx.us** (Coolify project "Party Games"), built from this public repo with the `Dockerfile`. DNS comes from the `*.strykerx.us` wildcard.
 
-1. **DNS:** point `partygames.strykerx.com` at your Coolify server, with an `A` record to the server's IP (skip this if you already have a wildcard record).
-2. **Create the resource:** in Coolify, open your project and choose **+ New → Resource**.
-   - For a **private** repo, choose **Private Repository (with GitHub App)**. If you haven't connected GitHub yet, Coolify walks you through creating its GitHub App under **Sources**. Give it access to this repository.
-   - Alternatively, choose **Private Repository (with Deploy Key)** and add the key Coolify shows you to the repo's *Settings → Deploy keys*.
-3. **Pick the repo**, branch `main`, and set **Build Pack** to **Dockerfile**.
+### Redeploying
+
+Coolify doesn't watch a public repo for pushes, so after pushing to `main`, redeploy with the [Coolify CLI](https://github.com/coollabsio/coolify-cli):
+
+```sh
+coolify deploy name "Party Games"
+coolify app deployments logs 1tsczglk4hxmdrgajvnuedqz   # follow the build
+```
+
+Or click **Redeploy** in the Coolify dashboard. To have pushes deploy automatically, add the webhook URL from the app's **Webhooks** tab to the GitHub repo's webhooks.
+
+### Setting it up from scratch
+
+With the CLI (in Git Bash, set `MSYS_NO_PATHCONV=1` first so `/healthz` and `/app/data` aren't turned into Windows paths):
+
+```sh
+coolify projects create --name "Party Games"
+coolify app create public --server-uuid <server> --project-uuid <project> --environment-name production \
+  --git-repository https://github.com/quandaryescape/party-games --git-branch main \
+  --build-pack dockerfile --ports-exposes 3000 --domains https://partygames.strykerx.us \
+  --name "Party Games" --health-check-enabled --health-check-path /healthz
+coolify app storage create <app> --type persistent --mount-path /app/data --name party-games-data
+coolify app env create <app> --key PUBLIC_URL --value https://partygames.strykerx.us
+coolify deploy uuid <app>
+```
+
+Or in the dashboard:
+
+1. **DNS:** point the domain at your Coolify server (already covered by the `*.strykerx.us` wildcard).
+2. **Create the resource:** open the project, choose **+ New → Resource → Public Repository** and paste `https://github.com/quandaryescape/party-games`.
+3. **Pick** branch `main` and set **Build Pack** to **Dockerfile**.
 4. **Configuration:**
-   - **Domains:** `https://partygames.strykerx.com`
+   - **Domains:** `https://partygames.strykerx.us`
    - **Ports Exposes:** `3000`
    - **Persistent storage:** add a volume mounted at `/app/data` so prompt edits survive redeploys.
    - (Optional) **Environment variable** `EDIT_PIN` to require a PIN for saving prompt edits.
-   - (Optional) **Environment variable** `PUBLIC_URL=https://partygames.strykerx.com`. Invite links and QR codes are built from this. Without it they use the address the request came in on, which already works behind Coolify's proxy.
-5. **Deploy.** Coolify's proxy issues the HTTPS certificate and passes WebSockets through without extra setup. With the GitHub App, pushes to `main` redeploy automatically.
+   - (Optional) **Environment variable** `PUBLIC_URL=https://partygames.strykerx.us`. Invite links and QR codes are built from this. Without it they use the address the request came in on, which already works behind Coolify's proxy.
+5. **Deploy.** Coolify's proxy issues the HTTPS certificate and passes WebSockets through without extra setup.
 
-Check that it's up at `https://partygames.strykerx.com/healthz`, which returns `{"ok":true,"rooms":…}`.
+Check that it's up at `https://partygames.strykerx.us/healthz`, which returns `{"ok":true,"rooms":…}`.
 
 ### Things to know
 
